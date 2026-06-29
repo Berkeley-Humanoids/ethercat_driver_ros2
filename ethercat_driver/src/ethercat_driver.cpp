@@ -551,6 +551,17 @@ CallbackReturn EthercatDriver::on_activate(
   clock_gettime(CLOCK_MONOTONIC, &t);
   t.tv_sec++;
 
+  // BAR PATCH: cycle the activation/convergence loop FAST (1 kHz), independent of
+  // control_frequency. Slaves reach EtherCAT OP only after DC drift compensation
+  // (ecrt_master_sync_*_clocks, called once per master_->update()) converges, which
+  // is cycle-count bound. At the steady-state 50 Hz that took ~7 s/slave (~70 s for
+  // 10 eRob) with collateral 0xA000 output-watchdog faults as each slave joined.
+  // Running update() at 1 kHz here converges DC ~20x faster and keeps the SM output
+  // watchdog fed. NO steady-state effect: DC SYNC0 stays control_frequency, and the
+  // CM read/write loop takes over at update_rate once this returns. See the
+  // eRob startup-latency investigation.
+  const long activation_interval_ns = 1000000L;  // 1 ms (1 kHz bring-up)
+
   bool running = true;
   while (running) {
     // wait until next shot
@@ -567,8 +578,8 @@ CallbackReturn EthercatDriver::on_activate(
     if (isAllInit) {
       running = false;
     }
-    // calculate next shot. carry over nanoseconds into microseconds.
-    t.tv_nsec += master_->getInterval();
+    // calculate next shot (fast activation interval; see BAR PATCH above).
+    t.tv_nsec += activation_interval_ns;
     while (t.tv_nsec >= 1000000000) {
       t.tv_nsec -= 1000000000;
       t.tv_sec++;
