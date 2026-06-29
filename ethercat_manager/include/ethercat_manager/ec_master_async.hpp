@@ -20,6 +20,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
+#include <unistd.h>  // ::close() — missing upstream; see [[prime-ethercat-build]]
 #include <stdio.h>
 #include <ecrt.h>
 #include <errno.h>
